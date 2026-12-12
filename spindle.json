@@ -1,0 +1,13 @@
+{
+  "version": "1.0.0",
+  "name": "Scene Stage Visualizer",
+  "identifier": "scene_stage_viz",
+  "author": "YourName",
+  "github": "https://github.com/yourname/scene-stage-viz",
+  "homepage": "https://github.com/yourname/scene-stage-viz",
+  "description": "Image-free procedural canvas, sensory HUD, web audio pulse, and ambient lighting visualizer for intimate scenes.",
+  "permissions": ["interceptor", "app_manipulation"],
+  "entry_backend": "dist/backend.js",
+  "entry_frontend": "dist/frontend.js",
+  "minimum_lumiverse_version": "0.1.0"
+}
