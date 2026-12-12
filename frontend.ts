@@ -25,6 +25,7 @@ function buildWidgetHtml(scene: SceneData): string {
 <html>
 <head>
 <meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -44,13 +45,13 @@ function buildWidgetHtml(scene: SceneData): string {
   .stage-row {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     position: relative;
     z-index: 2;
   }
   canvas {
-    width: 112px;
-    height: 76px;
+    width: 96px;
+    height: 70px;
     border-radius: 8px;
     background: rgba(0, 0, 0, 0.28);
     flex-shrink: 0;
@@ -78,13 +79,15 @@ function buildWidgetHtml(scene: SceneData): string {
   }
   .audio-btn {
     font-size: 11px;
-    padding: 4px 9px;
+    min-height: 28px;
+    padding: 4px 10px;
     border-radius: 999px;
     border: 1px solid rgba(255, 255, 255, 0.2);
     background: rgba(255, 255, 255, 0.07);
     color: inherit;
     cursor: pointer;
     flex-shrink: 0;
+    touch-action: manipulation;
     transition: background 0.15s ease, border-color 0.15s ease;
   }
   .audio-btn.active {
@@ -116,7 +119,7 @@ function buildWidgetHtml(scene: SceneData): string {
 <body>
   <div class="stage-card">
     <div class="stage-row">
-      <canvas id="viz" width="224" height="152"></canvas>
+      <canvas id="viz" width="192" height="140"></canvas>
       <div class="meta">
         <div class="top-line">
           <div class="focus-text" id="focus"></div>
@@ -149,7 +152,6 @@ function buildWidgetHtml(scene: SceneData): string {
     chipsEl.appendChild(span);
   });
 
-  // Palette lookup
   const palettes = {
     candlelight: ['#ffb36b', '#e85d75'],
     warm:        ['#ff8fa3', '#c94b7a'],
@@ -164,18 +166,17 @@ function buildWidgetHtml(scene: SceneData): string {
     (scene.tempo || 'steady').toLowerCase()
   ] || 0.85;
 
-  const proxGap = ({ distant: 34, close: 16, entangled: 5 })[
+  const proxGap = ({ distant: 30, close: 14, entangled: 4 })[
     (scene.proximity || 'close').toLowerCase()
-  ] ?? 16;
+  ] ?? 14;
 
-  // Procedural Canvas Visualizer
   const canvas = document.getElementById('viz');
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
   const particles = Array.from({ length: 8 + intensity * 2 }, (_, i) => ({
     x: Math.random() * W,
     y: Math.random() * H,
-    r: 1 + Math.random() * 2.2,
+    r: 1 + Math.random() * 2.1,
     vy: 0.15 + Math.random() * (0.12 * intensity),
     phase: i * 0.7
   }));
@@ -187,14 +188,12 @@ function buildWidgetHtml(scene: SceneData): string {
 
     ctx.clearRect(0, 0, W, H);
 
-    // Soft ambient radial glow
     const bg = ctx.createRadialGradient(W / 2, H / 2, 6, W / 2, H / 2, W * 0.65);
     bg.addColorStop(0, c1 + '33');
     bg.addColorStop(1, 'transparent');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Floating light embers
     for (const p of particles) {
       p.y -= p.vy;
       p.x += Math.sin(t * 1.5 + p.phase) * 0.25;
@@ -205,9 +204,8 @@ function buildWidgetHtml(scene: SceneData): string {
       ctx.fill();
     }
 
-    // Two harmonic aura rings converging with proximity
-    const sway = Math.sin(t * tempoHz * Math.PI) * (3 + intensity * 0.6);
-    const radius = 24 + pulse * (4 + intensity * 0.9);
+    const sway = Math.sin(t * tempoHz * Math.PI) * (2.5 + intensity * 0.55);
+    const radius = 22 + pulse * (4 + intensity * 0.8);
     const cx1 = W / 2 - proxGap + sway;
     const cx2 = W / 2 + proxGap - sway;
     const cy = H / 2 - 4;
@@ -228,11 +226,10 @@ function buildWidgetHtml(scene: SceneData): string {
     });
     ctx.globalCompositeOperation = 'source-over';
 
-    // Rhythm waveform along bottom
     ctx.beginPath();
     for (let x = 0; x <= W; x += 4) {
       const env = Math.sin((x / W) * Math.PI);
-      const y = H - 14 + Math.sin(x * 0.08 - t * tempoHz * 5) * env * (3 + intensity * 0.8) * (0.6 + pulse * 0.5);
+      const y = H - 12 + Math.sin(x * 0.08 - t * tempoHz * 5) * env * (3 + intensity * 0.75) * (0.6 + pulse * 0.5);
       if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.strokeStyle = c1 + 'aa';
@@ -243,7 +240,6 @@ function buildWidgetHtml(scene: SceneData): string {
   }
   requestAnimationFrame(draw);
 
-  // Optional Web Audio Rhythm Pulse (activated on click)
   let audioCtx = null;
   let pulseTimer = null;
   const audioBtn = document.getElementById('audioBtn');
@@ -286,7 +282,7 @@ function buildWidgetHtml(scene: SceneData): string {
   });
 
   if (window.spindleSandbox) {
-    window.spindleSandbox.requestResize(100);
+    window.spindleSandbox.requestResize(98);
   }
 })();
 </script>
@@ -299,12 +295,13 @@ export function setup(ctx: SpindleFrontendContext) {
   let latestScene: SceneData | null = null
   const widgetCleanups = new Map<string, () => void>()
 
-  // 1. Register Drawer Tab
+  // 1. Register Drawer Tab first so UI always mounts cleanly
   const tab = ctx.ui.registerDrawerTab({
     id: 'scene-stage',
     title: 'Scene Stage',
     shortName: 'Stage',
-    description: 'Image-free procedural scene visualizer & lighting controls',
+    description: 'Procedural canvas & ambient lighting visualizer by ScreamBean',
+    keywords: ['scene', 'stage', 'visualizer', 'lighting', 'screambean'],
   })
 
   const root = document.createElement('div')
@@ -317,7 +314,7 @@ export function setup(ctx: SpindleFrontendContext) {
   root.appendChild(header)
 
   const enabledRow = document.createElement('div')
-  enabledRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;'
+  enabledRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;min-height:36px;'
   const enabledLabel = document.createElement('span')
   enabledLabel.textContent = 'Enable Scene Visualizer'
   const enabledSlot = document.createElement('div')
@@ -325,7 +322,7 @@ export function setup(ctx: SpindleFrontendContext) {
   root.appendChild(enabledRow)
 
   const themeRow = document.createElement('div')
-  themeRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;'
+  themeRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;min-height:36px;'
   const themeLabel = document.createElement('span')
   themeLabel.textContent = 'Dynamic UI Lighting'
   const themeSlot = document.createElement('div')
@@ -339,19 +336,19 @@ export function setup(ctx: SpindleFrontendContext) {
   root.appendChild(statusBox)
 
   const btnRow = document.createElement('div')
-  btnRow.style.cssText = 'display:flex;gap:8px;'
+  btnRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;'
 
   const previewBtn = document.createElement('button')
   previewBtn.type = 'button'
   previewBtn.textContent = 'Preview on Latest Msg'
   previewBtn.style.cssText =
-    'flex:1;padding:6px 10px;border-radius:var(--lumiverse-radius);border:1px solid var(--lumiverse-border);background:var(--lumiverse-fill);color:var(--lumiverse-text);cursor:pointer;font-size:12px;'
+    'flex:1;min-height:38px;padding:8px 12px;border-radius:var(--lumiverse-radius);border:1px solid var(--lumiverse-border);background:var(--lumiverse-fill);color:var(--lumiverse-text);cursor:pointer;font-size:12px;touch-action:manipulation;'
 
   const resetThemeBtn = document.createElement('button')
   resetThemeBtn.type = 'button'
   resetThemeBtn.textContent = 'Reset Lighting'
   resetThemeBtn.style.cssText =
-    'padding:6px 10px;border-radius:var(--lumiverse-radius);border:1px solid var(--lumiverse-border);background:var(--lumiverse-fill);color:var(--lumiverse-text);cursor:pointer;font-size:12px;'
+    'min-height:38px;padding:8px 12px;border-radius:var(--lumiverse-radius);border:1px solid var(--lumiverse-border);background:var(--lumiverse-fill);color:var(--lumiverse-text);cursor:pointer;font-size:12px;touch-action:manipulation;'
 
   btnRow.append(previewBtn, resetThemeBtn)
   root.appendChild(btnRow)
@@ -377,7 +374,8 @@ export function setup(ctx: SpindleFrontendContext) {
     statusBox.textContent =
       `Intensity ${scene.intensity}/10 · ${scene.tempo} · ${scene.lighting} · ${scene.proximity} — ${scene.focus}`
 
-    // Replace existing widget on the same message if edited/swiped
+    if (typeof ctx.messages?.renderWidget !== 'function') return
+
     widgetCleanups.get(messageId)?.()
 
     const cleanup = ctx.messages.renderWidget(
@@ -396,7 +394,7 @@ export function setup(ctx: SpindleFrontendContext) {
   }
 
   previewBtn.addEventListener('click', () => {
-    const latestId = ctx.messages.getLatestMessageId()
+    const latestId = ctx.messages?.getLatestMessageId?.()
     if (!latestId) {
       statusBox.textContent = 'Open a chat with at least one message to preview.'
       return
@@ -408,24 +406,27 @@ export function setup(ctx: SpindleFrontendContext) {
     ctx.sendToBackend({ type: 'clear_theme' })
   })
 
-  // 2. Intercept <scene-viz ... /> tags and strip them from message prose
-  const unsubTag = ctx.messages.registerTagInterceptor(
-    { tagName: 'scene-viz', removeFromMessage: true },
-    (payload) => {
-      if (!config.enabled || !payload.messageId || payload.isStreaming) return
+  // 2. Intercept <scene-viz ... /> tags when supported by the host
+  const unsubTag =
+    typeof ctx.messages?.registerTagInterceptor === 'function'
+      ? ctx.messages.registerTagInterceptor(
+          { tagName: 'scene-viz', removeFromMessage: true },
+          (payload) => {
+            if (!config.enabled || !payload.messageId || payload.isStreaming) return
 
-      const scene: SceneData = {
-        intensity: Number(payload.attrs.intensity) || 5,
-        tempo: payload.attrs.tempo || 'steady',
-        lighting: payload.attrs.lighting || 'warm',
-        proximity: payload.attrs.proximity || 'close',
-        posture: payload.attrs.posture || '',
-        focus: payload.attrs.focus || 'Sensory Focus',
-      }
+            const scene: SceneData = {
+              intensity: Number(payload.attrs.intensity) || 5,
+              tempo: payload.attrs.tempo || 'steady',
+              lighting: payload.attrs.lighting || 'warm',
+              proximity: payload.attrs.proximity || 'close',
+              posture: payload.attrs.posture || '',
+              focus: payload.attrs.focus || 'Sensory Focus',
+            }
 
-      renderForMessage(payload.messageId, scene)
-    },
-  )
+            renderForMessage(payload.messageId, scene)
+          },
+        )
+      : () => {}
 
   const unsubBackend = ctx.onBackendMessage((payload: any) => {
     if (payload?.type === 'config_state' && payload.config) {
